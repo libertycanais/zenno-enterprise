@@ -1,0 +1,15 @@
+# Code ownership for Zenno Enterprise
+# Syntax: <path> <owner...>
+# NOTE: verify the handles/teams below match your GitHub org before relying on
+# required reviews. Replace @libertystore-mp with a team (e.g. @libertycanais/leads)
+# if you prefer team-based ownership.
+
+# Global default owner
+*                           @libertystore-mp
+
+# Architecture is frozen governance — changes require CTO/architecture review
+/docs/architecture/         @libertystore-mp
+/.github/                   @libertystore-mp
+/README.md                  @libertystore-mp
+/PROJECT_MANIFEST.md        @libertystore-mp
+/LICENSE                    @libertystore-mp
