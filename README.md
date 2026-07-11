@@ -12,7 +12,7 @@ This repository is governed. Read [`docs/architecture/`](docs/architecture/) bef
 
 **Mission.** Give every business a single, trustworthy operating system for growth: observe every signal, reason over it with AI, act through governed automation — so operators decide with evidence, not guesswork.
 
-**Vision.** A *Brain* builds understanding, an *Executive Engine* turns it into evidence-backed recommendations, and a *Copilot* lets humans question and authorize decisions — edge-first, secure-by-design, observable end-to-end.
+**Vision.** A _Brain_ builds understanding, an _Executive Engine_ turns it into evidence-backed recommendations, and a _Copilot_ lets humans question and authorize decisions — edge-first, secure-by-design, observable end-to-end.
 
 **Product principles:** Evidence over opinion · Human-in-command · One source of truth per fact · Safe by default · Progressive disclosure.
 **AI-first:** AI is the reasoning substrate, **never on a critical write path** — always asynchronous, provider-agnostic, flag-gated, privacy-governed, producing append-only artifacts.
@@ -72,6 +72,7 @@ zenno-enterprise/
 ├── scripts/
 └── .github/            # workflows + PULL_REQUEST_TEMPLATE.md
 ```
+
 > `apps/*` and `packages/*` are created incrementally in phases B.1→B.5. This PR (PR-001) imports documentation only — **no application code**.
 
 ## 4. Development Workflow
@@ -103,11 +104,13 @@ PR-005 Shared Packages (B.4) → CTO Review
 PR-006 Frontend Foundation (B.5) → CTO Review
 → Business Modules (each in its own authorized phase)
 ```
+
 One PR per micro-phase. No step advances without approval of the previous one. Every PR must satisfy the mandatory [PR template](.github/PULL_REQUEST_TEMPLATE.md) sections and a green Quality Gate.
 
 ## 7. Architecture Governance
 
 Binding governance set (Architecture Freeze v2.0 — ADR Z-023):
+
 - [ZENNO_ENTERPRISE_BASELINE_v1.0.md](docs/architecture/ZENNO_ENTERPRISE_BASELINE_v1.0.md) — single source of truth
 - [ARCHITECTURE_DECISION_LOG.md](docs/architecture/ARCHITECTURE_DECISION_LOG.md) — Z-001 → Z-027
 - [IMPLEMENTATION_CHECKLIST.md](docs/architecture/IMPLEMENTATION_CHECKLIST.md) — per-phase gates

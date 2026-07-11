@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "tests/**/*.ts", "scripts/**/*.ts", "tooling/**/*.ts"],
+  "exclude": ["node_modules", "dist", ".turbo", "e2e"]
+}
