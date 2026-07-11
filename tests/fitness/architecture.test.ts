@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve, join, sep } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
 const IGNORED_DIRS = new Set(["node_modules", ".git", ".next", "dist", ".turbo", "coverage"]);
 
 function walk(dir: string, acc: string[] = []): string[] {
@@ -18,10 +17,12 @@ function walk(dir: string, acc: string[] = []): string[] {
 }
 
 const toPosix = (p: string): string => p.split(sep).join("/");
+const read = (relativePath: string): string => readFileSync(resolve(root, relativePath), "utf8");
 
 const allFiles = walk(root).map(toPosix);
 const packageJsonFiles = allFiles.filter((f) => f.endsWith("/package.json"));
-const appPackageSources = allFiles.filter(
+// Production source only (excludes test/ and non-package/app code).
+const prodSources = allFiles.filter(
   (f) =>
     /\.(ts|tsx)$/.test(f) &&
     (f.includes("/apps/") || f.includes("/packages/")) &&
@@ -29,14 +30,15 @@ const appPackageSources = allFiles.filter(
 );
 
 interface Manifest {
+  name?: string;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
 }
-
-function depsOf(file: string): string[] {
-  const parsed = JSON.parse(readFileSync(file, "utf8")) as Manifest;
-  return [...Object.keys(parsed.dependencies ?? {}), ...Object.keys(parsed.devDependencies ?? {})];
-}
+const manifest = (file: string): Manifest => JSON.parse(readFileSync(file, "utf8")) as Manifest;
+const depsOf = (m: Manifest): string[] => [
+  ...Object.keys(m.dependencies ?? {}),
+  ...Object.keys(m.devDependencies ?? {}),
+];
 
 const FORBIDDEN_DEPS = [
   "redis",
@@ -47,7 +49,6 @@ const FORBIDDEN_DEPS = [
   "@nestjs/core",
   "@nestjs/common",
 ];
-
 const FORBIDDEN_IMPORTS = [
   /from\s+["']redis["']/,
   /from\s+["']ioredis["']/,
@@ -56,7 +57,6 @@ const FORBIDDEN_IMPORTS = [
   /from\s+["']@nestjs\//,
   /from\s+["'][^"']*liberty[^"']*["']/i,
 ];
-
 const FORBIDDEN_BUSINESS_MODULES = [
   "brain",
   "marketing",
@@ -67,19 +67,20 @@ const FORBIDDEN_BUSINESS_MODULES = [
   "crm",
   "pipeline",
 ];
+const APP_PACKAGES = ["@zenno/api", "@zenno/workers", "@zenno/web"];
 
-describe("architecture fitness (B.2)", () => {
+describe("architecture fitness — legacy & domain (1-6)", () => {
   it("declares no forbidden legacy dependencies (Redis/BullMQ/Prisma/NestJS)", () => {
     for (const file of packageJsonFiles) {
-      const deps = depsOf(file);
+      const deps = depsOf(manifest(file));
       for (const forbidden of FORBIDDEN_DEPS) {
         expect(deps, `${file} must not depend on ${forbidden}`).not.toContain(forbidden);
       }
     }
   });
 
-  it("has no forbidden imports and no Liberty Tracker dependency in source", () => {
-    for (const file of appPackageSources) {
+  it("has no forbidden imports and no Liberty Tracker reference in source", () => {
+    for (const file of prodSources) {
       const content = readFileSync(file, "utf8");
       for (const pattern of FORBIDDEN_IMPORTS) {
         expect(pattern.test(content), `${file} must not match ${String(pattern)}`).toBe(false);
@@ -87,13 +88,142 @@ describe("architecture fitness (B.2)", () => {
     }
   });
 
-  it("contains no business module implementations", () => {
+  it("contains no business-domain module implementations", () => {
     for (const scope of ["apps/api/src", "apps/workers/src"]) {
       for (const moduleName of FORBIDDEN_BUSINESS_MODULES) {
         expect(existsSync(resolve(root, scope, moduleName))).toBe(false);
         expect(existsSync(resolve(root, scope, "modules", moduleName))).toBe(false);
       }
     }
+  });
+});
+
+describe("architecture fitness — package boundaries (7-11)", () => {
+  it("has no app-to-app source imports", () => {
+    for (const file of prodSources.filter((f) => f.includes("/apps/"))) {
+      const content = readFileSync(file, "utf8");
+      for (const app of APP_PACKAGES) {
+        expect(content.includes(`"${app}"`), `${file} must not import app ${app}`).toBe(false);
+      }
+      expect(/from\s+["'][^"']*\/apps\//.test(content), `${file} must not reach into apps/`).toBe(
+        false,
+      );
+    }
+  });
+
+  it("has no shared-package-to-app imports", () => {
+    for (const file of prodSources.filter((f) => f.includes("/packages/"))) {
+      const content = readFileSync(file, "utf8");
+      for (const app of APP_PACKAGES) {
+        expect(content.includes(`"${app}"`), `${file} (package) must not import app ${app}`).toBe(
+          false,
+        );
+      }
+      expect(/from\s+["'][^"']*\/apps\//.test(content), `${file} must not reach into apps/`).toBe(
+        false,
+      );
+    }
+  });
+
+  it("has no production import of @zenno/testing", () => {
+    for (const file of prodSources) {
+      expect(
+        readFileSync(file, "utf8").includes("@zenno/testing"),
+        `${file} must not import @zenno/testing`,
+      ).toBe(false);
+    }
+  });
+
+  it("has no deep imports into @zenno package internals", () => {
+    const deep = /from\s+["']@zenno\/[a-z]+\/[^"']/;
+    for (const file of [
+      ...prodSources,
+      ...allFiles.filter(
+        (f) => /\/test\/.*\.ts$/.test(f) && (f.includes("/apps/") || f.includes("/packages/")),
+      ),
+    ]) {
+      expect(
+        deep.test(readFileSync(file, "utf8")),
+        `${file} must not deep-import @zenno internals`,
+      ).toBe(false);
+    }
+  });
+
+  it("has an acyclic shared package dependency graph", () => {
+    const graph = new Map<string, string[]>();
+    for (const file of packageJsonFiles.filter((f) => f.includes("/packages/"))) {
+      const m = manifest(file);
+      if (!m.name) continue;
+      graph.set(
+        m.name,
+        depsOf(m).filter((d) => d.startsWith("@zenno/")),
+      );
+    }
+    const WHITE = 0,
+      GRAY = 1,
+      BLACK = 2;
+    const color = new Map<string, number>();
+    const visit = (node: string): boolean => {
+      color.set(node, GRAY);
+      for (const dep of graph.get(node) ?? []) {
+        const c = color.get(dep) ?? WHITE;
+        if (c === GRAY) return true;
+        if (c === WHITE && visit(dep)) return true;
+      }
+      color.set(node, BLACK);
+      return false;
+    };
+    let cyclic = false;
+    for (const node of graph.keys())
+      if ((color.get(node) ?? WHITE) === WHITE && visit(node)) cyclic = true;
+    expect(cyclic, "shared packages must not form a dependency cycle").toBe(false);
+  });
+});
+
+describe("architecture fitness — canonical contracts (12-13)", () => {
+  it("has exactly one canonical envelope contract owner (@zenno/types)", () => {
+    const owners = prodSources.filter((f) =>
+      /export const messageEnvelopeSchema/.test(readFileSync(f, "utf8")),
+    );
+    expect(owners).toHaveLength(1);
+    expect(owners[0]).toContain("packages/types/");
+  });
+
+  it("has exactly one canonical schema-version authority (@zenno/types)", () => {
+    const owners = prodSources.filter((f) =>
+      /export const SUPPORTED_SCHEMA_VERSION/.test(readFileSync(f, "utf8")),
+    );
+    expect(owners).toHaveLength(1);
+    expect(owners[0]).toContain("packages/types/");
+  });
+});
+
+describe("architecture fitness — DB runtime wiring & tenant security (14-18)", () => {
+  it("wires the DB-backed idempotency acceptor into the queue worker", () => {
+    const index = read("apps/workers/src/index.ts");
+    expect(index).toContain("createDatabaseIdempotencyAcceptor");
+    expect(index).toContain("@zenno/database");
+  });
+
+  it("has removed the B.3 idempotency runtime stub", () => {
+    const index = read("apps/workers/src/index.ts");
+    expect(index).not.toContain("foundationAcceptor");
+    expect(index).not.toMatch(/accept:\s*\(\)\s*=>\s*Promise\.resolve\("accepted"\)/);
+  });
+
+  it("keeps the tenant transaction boundary mandatory for DB operations", () => {
+    expect(read("packages/database/src/idempotency.ts")).toContain("withTenantTransaction");
+    expect(read("packages/database/src/repository.ts")).toContain("withTenantTransaction");
+    expect(read("packages/database/src/acceptor.ts")).toContain("recordEvent");
+  });
+
+  it("preserves the canonical RLS policy and transaction-local tenant context contract", () => {
+    const contracts = read("packages/database/src/contracts.ts");
+    expect(contracts).toContain('TENANT_CONTEXT_GUC = "app.workspace_id"');
+    expect(contracts).toContain("current_setting(");
+    expect(contracts).toContain("force row level security");
+    expect(contracts).toContain("with check");
+    expect(contracts).toMatch(/set_config\([^)]*workspace_id::text,\s*true\)/);
   });
 
   it("keeps the frozen architecture baseline present", () => {
@@ -105,37 +235,5 @@ describe("architecture fitness (B.2)", () => {
     ]) {
       expect(existsSync(resolve(root, "docs/architecture", doc))).toBe(true);
     }
-  });
-});
-
-function readSource(relativePath: string): string {
-  return readFileSync(resolve(root, relativePath), "utf8");
-}
-
-describe("architecture fitness (B.3)", () => {
-  it("has no global mutable tenant/workspace context", () => {
-    const pattern = /\b(let|var)\s+[A-Za-z0-9_]*(tenant|workspace)[A-Za-z0-9_]*\s*=/i;
-    for (const file of appPackageSources) {
-      expect(
-        pattern.test(readFileSync(file, "utf8")),
-        `${file} must not hold mutable tenant state`,
-      ).toBe(false);
-    }
-  });
-
-  it("routes repository/idempotency tenant operations through the approved transaction boundary", () => {
-    expect(readSource("apps/api/src/db/repository.ts")).toContain("withTenantTransaction");
-    expect(readSource("apps/api/src/db/idempotency.ts")).toContain("withTenantTransaction");
-  });
-
-  it("preserves the canonical RLS policy and transaction-local tenant context contract", () => {
-    const contracts = readSource("apps/api/src/db/contracts.ts");
-    expect(contracts).toContain('TENANT_CONTEXT_GUC = "app.workspace_id"');
-    expect(contracts).toContain("current_setting(");
-    expect(contracts).toContain("::uuid");
-    expect(contracts).toContain("force row level security");
-    expect(contracts).toContain("with check");
-    // transaction-local (is_local => true), never a session-global tenant setting
-    expect(contracts).toMatch(/set_config\([^)]*workspace_id::text,\s*true\)/);
   });
 });

@@ -11,10 +11,16 @@
     "cf:check": "wrangler deploy --dry-run"
   },
   "dependencies": {
+    "@zenno/config": "workspace:*",
+    "@zenno/database": "workspace:*",
+    "@zenno/providers": "workspace:*",
+    "@zenno/shared": "workspace:*",
+    "@zenno/types": "workspace:*",
     "zod": "^3.24.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241218.0",
+    "@zenno/testing": "workspace:*",
     "wrangler": "^3.95.0"
   }
 }

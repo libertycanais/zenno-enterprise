@@ -1,14 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import { processBatch, type QueueMessageLike, type EventAcceptor } from "../src/consumer";
+import { processBatch, type QueueMessageLike } from "../src/consumer";
+import type { IdempotencyAcceptor } from "@zenno/providers";
 import { RetryableError } from "../src/retry";
-import { validEnvelope } from "./fixtures";
+import { validEnvelope } from "@zenno/testing";
 
 function message(body: unknown, id = "m1"): QueueMessageLike<unknown> {
   return { id, body, ack: vi.fn(), retry: vi.fn() };
 }
 
 const env = { ENVIRONMENT: "development", SERVICE_NAME: "zenno-workers", LOG_LEVEL: "error" };
-const acceptor = (outcome: "accepted" | "duplicate"): EventAcceptor => ({
+const acceptor = (outcome: "accepted" | "duplicate"): IdempotencyAcceptor => ({
   accept: vi.fn().mockResolvedValue(outcome),
 });
 
@@ -40,8 +41,16 @@ describe("queue consumer boundary", () => {
     expect(acc.accept).not.toHaveBeenCalled();
   });
 
-  it("retries on a transient infrastructure failure (preserves retry semantics)", async () => {
-    const failing: EventAcceptor = {
+  it("classifies an unsupported schema version as poison", async () => {
+    const acc = acceptor("accepted");
+    const msg = message({ ...validEnvelope, schemaVersion: 999 });
+    await processBatch({ messages: [msg] }, env, { acceptor: acc });
+    expect(msg.ack).toHaveBeenCalledTimes(1);
+    expect(acc.accept).not.toHaveBeenCalled();
+  });
+
+  it("retries on a transient persistence failure (preserves retry semantics)", async () => {
+    const failing: IdempotencyAcceptor = {
       accept: vi.fn().mockRejectedValue(new RetryableError("database unavailable")),
     };
     const msg = message(validEnvelope);

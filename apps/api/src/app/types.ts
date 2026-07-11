@@ -1,5 +1,5 @@
 import type { AppConfig, Env } from "../config/env";
-import type { Logger } from "../observability/logger";
+import type { Logger } from "@zenno/shared";
 
 export interface Variables {
   requestId: string;

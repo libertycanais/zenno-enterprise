@@ -1,7 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../app/types";
 import { loadConfig } from "../config/env";
-import { createLogger, type Severity } from "../observability/logger";
+import { createLogger, type Severity } from "@zenno/shared";
 
 /**
  * Establishes per-request context: validated config, request/correlation IDs,

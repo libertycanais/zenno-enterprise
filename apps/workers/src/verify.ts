@@ -1,12 +1,9 @@
-import { messageEnvelopeSchema, SUPPORTED_SCHEMA_VERSION, type MessageEnvelope } from "./envelope";
-
-/** Explicit, client/queue-safe error classification for envelope verification. */
-export type EnvelopeErrorCode =
-  | "malformed"
-  | "unsupported_schema_version"
-  | "missing_tenant_identity"
-  | "invalid_identifier"
-  | "invalid_timestamp";
+import {
+  messageEnvelopeSchema,
+  SUPPORTED_SCHEMA_VERSION,
+  type MessageEnvelope,
+  type EnvelopeErrorCode,
+} from "@zenno/types";
 
 export type VerifyResult =
   { ok: true; envelope: MessageEnvelope } | { ok: false; code: EnvelopeErrorCode; message: string };
@@ -25,8 +22,10 @@ function fail(code: EnvelopeErrorCode): VerifyResult {
 }
 
 /**
- * Verifies the envelope shape and classifies failures. Does NOT inspect
- * product-specific payload semantics and performs no business routing.
+ * Verifies the envelope shape (canonical contract from @zenno/types) and
+ * classifies failures. Implementation-specific verification lives close to the
+ * queue runtime; the schema + version authority is @zenno/types. No product
+ * payload semantics, no business routing.
  */
 export function verifyEnvelope(input: unknown): VerifyResult {
   if (typeof input !== "object" || input === null) return fail("malformed");

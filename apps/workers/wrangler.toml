@@ -1,9 +1,13 @@
 # Cloudflare Workers configuration for apps/workers (Zenno Enterprise).
-# Queue-consumer foundation. The consumer + dead-letter queue are declared as
-# architecture-ready infrastructure (ADR Z-005); no business consumer exists yet.
+# Queue consumer with real DB-backed idempotency (@zenno/database).
+# `nodejs_compat` is required by the postgres.js driver.
+#
+# SECRET (never committed, set via `wrangler secret put DATABASE_URL`):
+#   DATABASE_URL — Supabase transaction-pooler connection string.
 name = "zenno-workers"
 main = "src/index.ts"
 compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
 
 [[queues.consumers]]
 queue = "zenno-events"

@@ -50,15 +50,15 @@ importers:
 
   apps/api:
     dependencies:
-      drizzle-orm:
-        specifier: ^0.38.3
-        version: 0.38.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.2.17)(@types/react@19.2.17)(postgres@3.4.9)(react@19.2.7)
+      '@zenno/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@zenno/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       hono:
         specifier: ^4.6.14
         version: 4.12.29
-      postgres:
-        specifier: ^3.4.5
-        version: 3.4.9
       zod:
         specifier: ^3.24.1
         version: 3.25.76
@@ -66,12 +66,6 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^4.20241218.0
         version: 4.20260702.1
-      '@electric-sql/pglite':
-        specifier: ^0.2.15
-        version: 0.2.17
-      drizzle-kit:
-        specifier: ^0.30.1
-        version: 0.30.6
       wrangler:
         specifier: ^3.95.0
         version: 3.114.17(@cloudflare/workers-types@4.20260702.1)
@@ -106,6 +100,21 @@ importers:
 
   apps/workers:
     dependencies:
+      '@zenno/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@zenno/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@zenno/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@zenno/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@zenno/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       zod:
         specifier: ^3.24.1
         version: 3.25.76
@@ -113,9 +122,86 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^4.20241218.0
         version: 4.20260702.1
+      '@zenno/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       wrangler:
         specifier: ^3.95.0
         version: 3.114.17(@cloudflare/workers-types@4.20260702.1)
+
+  packages/config:
+    dependencies:
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+
+  packages/database:
+    dependencies:
+      '@zenno/config':
+        specifier: workspace:*
+        version: link:../config
+      '@zenno/providers':
+        specifier: workspace:*
+        version: link:../providers
+      '@zenno/security':
+        specifier: workspace:*
+        version: link:../security
+      '@zenno/types':
+        specifier: workspace:*
+        version: link:../types
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.2.17)(@types/react@19.2.17)(postgres@3.4.9)(react@19.2.7)
+      postgres:
+        specifier: ^3.4.5
+        version: 3.4.9
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+    devDependencies:
+      drizzle-kit:
+        specifier: ^0.30.1
+        version: 0.30.6
+
+  packages/providers:
+    dependencies:
+      '@zenno/types':
+        specifier: workspace:*
+        version: link:../types
+
+  packages/security:
+    dependencies:
+      '@zenno/types':
+        specifier: workspace:*
+        version: link:../types
+      '@zenno/utils':
+        specifier: workspace:*
+        version: link:../utils
+
+  packages/shared: {}
+
+  packages/testing:
+    dependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.2.15
+        version: 0.2.17
+      '@zenno/database':
+        specifier: workspace:*
+        version: link:../database
+      '@zenno/types':
+        specifier: workspace:*
+        version: link:../types
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.2.17)(@types/react@19.2.17)(postgres@3.4.9)(react@19.2.7)
+
+  packages/types:
+    dependencies:
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+
+  packages/utils: {}
 
 packages:
 
