@@ -107,3 +107,35 @@ describe("architecture fitness (B.2)", () => {
     }
   });
 });
+
+function readSource(relativePath: string): string {
+  return readFileSync(resolve(root, relativePath), "utf8");
+}
+
+describe("architecture fitness (B.3)", () => {
+  it("has no global mutable tenant/workspace context", () => {
+    const pattern = /\b(let|var)\s+[A-Za-z0-9_]*(tenant|workspace)[A-Za-z0-9_]*\s*=/i;
+    for (const file of appPackageSources) {
+      expect(
+        pattern.test(readFileSync(file, "utf8")),
+        `${file} must not hold mutable tenant state`,
+      ).toBe(false);
+    }
+  });
+
+  it("routes repository/idempotency tenant operations through the approved transaction boundary", () => {
+    expect(readSource("apps/api/src/db/repository.ts")).toContain("withTenantTransaction");
+    expect(readSource("apps/api/src/db/idempotency.ts")).toContain("withTenantTransaction");
+  });
+
+  it("preserves the canonical RLS policy and transaction-local tenant context contract", () => {
+    const contracts = readSource("apps/api/src/db/contracts.ts");
+    expect(contracts).toContain('TENANT_CONTEXT_GUC = "app.workspace_id"');
+    expect(contracts).toContain("current_setting(");
+    expect(contracts).toContain("::uuid");
+    expect(contracts).toContain("force row level security");
+    expect(contracts).toContain("with check");
+    // transaction-local (is_local => true), never a session-global tenant setting
+    expect(contracts).toMatch(/set_config\([^)]*workspace_id::text,\s*true\)/);
+  });
+});
