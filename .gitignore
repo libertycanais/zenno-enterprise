@@ -12,9 +12,10 @@ coverage/
 playwright-report/
 test-results/
 
-# Next.js (future — apps/web)
+# Next.js (apps/web)
 .next/
 out/
+next-env.d.ts
 
 # Env & secrets
 .env
