@@ -1,0 +1,17 @@
+{
+  "name": "@zenno/security",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@zenno/types": "workspace:*",
+    "@zenno/utils": "workspace:*"
+  },
+  "devDependencies": {}
+}

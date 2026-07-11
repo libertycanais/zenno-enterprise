@@ -1,0 +1,19 @@
+{
+  "name": "@zenno/testing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@zenno/types": "workspace:*",
+    "@zenno/database": "workspace:*",
+    "@electric-sql/pglite": "^0.2.15",
+    "drizzle-orm": "^0.38.3"
+  },
+  "devDependencies": {}
+}

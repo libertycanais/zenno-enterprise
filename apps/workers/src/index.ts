@@ -1,18 +1,33 @@
-import { processBatch, type EventAcceptor } from "./consumer";
-import type { Env } from "./config";
+import { processBatch } from "./consumer";
+import { loadConfig, type Env } from "./config";
+import { createLogger } from "@zenno/shared";
+import {
+  loadDatabaseConfig,
+  createDatabase,
+  createDatabaseIdempotencyAcceptor,
+} from "@zenno/database";
 
 /**
- * B.3 foundation acceptor: always accepts. The database-backed idempotency
- * acceptor (apps/api `recordEvent`, keyed on workspace_id + event_id) is wired
- * in via the shared package in B.4, keeping this Worker free of DB driver deps.
+ * Cloudflare Workers queue-consumer entry point. Real DB-backed idempotency:
+ * a short-lived database connection is created per batch (no persistent
+ * process-local pool — Workers are ephemeral) and closed after processing. The
+ * DB-backed acceptor from @zenno/database enforces `(workspace_id, event_id)`
+ * uniqueness through the tenant transaction boundary (RLS applied).
  */
-const foundationAcceptor: EventAcceptor = {
-  accept: () => Promise.resolve("accepted"),
-};
-
-/** Cloudflare Workers queue-consumer entry point. */
 export default {
   async queue(batch: MessageBatch<unknown>, env: Env, _ctx: ExecutionContext): Promise<void> {
-    await processBatch(batch, env, { acceptor: foundationAcceptor });
+    const config = loadConfig(env);
+    const dbConfig = loadDatabaseConfig(env);
+    const handle = createDatabase(dbConfig);
+    const logger = createLogger(
+      { service: config.SERVICE_NAME, environment: config.ENVIRONMENT },
+      config.LOG_LEVEL,
+    );
+    try {
+      const acceptor = createDatabaseIdempotencyAcceptor(handle.db);
+      await processBatch(batch, env, { acceptor, logger });
+    } finally {
+      await handle.close();
+    }
   },
 } satisfies ExportedHandler<Env>;

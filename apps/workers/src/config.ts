@@ -1,14 +1,5 @@
 import { z } from "zod";
-
-/** Configuration error for the workers runtime (fail-fast). */
-export class ConfigError extends Error {
-  readonly details: unknown;
-  constructor(message: string, details: unknown) {
-    super(message);
-    this.name = "ConfigError";
-    this.details = details;
-  }
-}
+import { parseEnv } from "@zenno/config";
 
 export const configSchema = z.object({
   ENVIRONMENT: z.enum(["development", "preview", "production"]).default("development"),
@@ -18,17 +9,18 @@ export const configSchema = z.object({
 
 export type WorkerConfig = z.infer<typeof configSchema>;
 
-/** Typed Cloudflare Worker bindings (consumer needs vars only in B.2). */
+/**
+ * Typed Cloudflare Worker bindings. `DATABASE_URL` is secret-driven (provided
+ * via `wrangler secret`, never committed) and required at runtime for the
+ * idempotency boundary — validated fail-fast by @zenno/database.
+ */
 export interface Env {
   ENVIRONMENT?: string;
   SERVICE_NAME?: string;
   LOG_LEVEL?: string;
+  DATABASE_URL?: string;
 }
 
 export function loadConfig(env: Env): WorkerConfig {
-  const result = configSchema.safeParse(env);
-  if (!result.success) {
-    throw new ConfigError("Invalid runtime configuration", result.error.flatten());
-  }
-  return result.data;
+  return parseEnv(configSchema, env, "runtime configuration");
 }

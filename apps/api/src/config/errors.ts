@@ -1,6 +1,7 @@
 /**
  * Application error taxonomy. `expose` controls whether the message may reach
  * the client; internal details are never serialized to responses.
+ * (Configuration errors are owned by @zenno/config.)
  */
 export class AppError extends Error {
   readonly statusCode: number;
@@ -11,15 +12,5 @@ export class AppError extends Error {
     this.name = "AppError";
     this.statusCode = statusCode;
     this.expose = expose;
-  }
-}
-
-export class ConfigError extends AppError {
-  readonly details: unknown;
-
-  constructor(message: string, details: unknown) {
-    super(message, 500, false);
-    this.name = "ConfigError";
-    this.details = details;
   }
 }

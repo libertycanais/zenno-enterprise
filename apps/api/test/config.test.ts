@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { loadConfig } from "../src/config/env";
-import { ConfigError } from "../src/config/errors";
+import { ConfigError } from "@zenno/config";
 
 describe("runtime configuration", () => {
   it("applies safe defaults for an empty environment", () => {
