@@ -1,0 +1,18 @@
+# Cloudflare Workers configuration for apps/workers (Zenno Enterprise).
+# Queue-consumer foundation. The consumer + dead-letter queue are declared as
+# architecture-ready infrastructure (ADR Z-005); no business consumer exists yet.
+name = "zenno-workers"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[[queues.consumers]]
+queue = "zenno-events"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 5
+dead_letter_queue = "zenno-events-dlq"
+
+[vars]
+ENVIRONMENT = "development"
+SERVICE_NAME = "zenno-workers"
+LOG_LEVEL = "info"
