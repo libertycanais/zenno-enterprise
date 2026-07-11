@@ -7,7 +7,7 @@ describe("message envelope contract", () => {
     const result = parseEnvelope(validEnvelope);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.envelope.tenantRef.workspaceId).toBe("ws-1");
+      expect(result.envelope.tenantRef.workspaceId).toBe(validEnvelope.tenantRef.workspaceId);
     }
   });
 
