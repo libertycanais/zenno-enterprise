@@ -6,3 +6,4 @@ export {
   type LogFields,
   type Severity,
 } from "./logger";
+export { demoSearchSchema, type DemoSearchInput } from "./validation";

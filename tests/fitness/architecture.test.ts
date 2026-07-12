@@ -28,6 +28,14 @@ const prodSources = allFiles.filter(
     (f.includes("/apps/") || f.includes("/packages/")) &&
     f.includes("/src/"),
 );
+// apps/web uses app/ + components/ + lib/ (Next.js convention), not /src/.
+const webSources = allFiles.filter(
+  (f) =>
+    /\.(ts|tsx)$/.test(f) &&
+    f.includes("/apps/web/") &&
+    /\/(app|components|lib)\//.test(f) &&
+    !f.includes("/apps/web/test/"),
+);
 
 interface Manifest {
   name?: string;
@@ -89,7 +97,12 @@ describe("architecture fitness — legacy & domain (1-6)", () => {
   });
 
   it("contains no business-domain module implementations", () => {
-    for (const scope of ["apps/api/src", "apps/workers/src"]) {
+    for (const scope of [
+      "apps/api/src",
+      "apps/workers/src",
+      "apps/web/app",
+      "apps/web/components",
+    ]) {
       for (const moduleName of FORBIDDEN_BUSINESS_MODULES) {
         expect(existsSync(resolve(root, scope, moduleName))).toBe(false);
         expect(existsSync(resolve(root, scope, "modules", moduleName))).toBe(false);
@@ -234,6 +247,60 @@ describe("architecture fitness — DB runtime wiring & tenant security (14-18)",
       "ARCHITECTURE_RC1_AMENDMENTS.md",
     ]) {
       expect(existsSync(resolve(root, "docs/architecture", doc))).toBe(true);
+    }
+  });
+});
+
+const FORBIDDEN_SECRET_IDENTIFIERS = [
+  "DATABASE_URL",
+  "SERVICE_ROLE",
+  "service_role",
+  "CLOUDFLARE_API_TOKEN",
+  "JWT_SECRET",
+  "API_SECRET",
+];
+
+describe("architecture fitness — frontend foundation (19-22)", () => {
+  it("@zenno/ui does not depend on database/security/providers or DB drivers", () => {
+    const uiManifest = packageJsonFiles.find((f) => f.endsWith("packages/ui/package.json"));
+    expect(uiManifest).toBeDefined();
+    const deps = depsOf(manifest(uiManifest as string));
+    for (const forbidden of [
+      "@zenno/database",
+      "@zenno/security",
+      "@zenno/providers",
+      "drizzle-orm",
+      "postgres",
+    ]) {
+      expect(deps, `@zenno/ui must not depend on ${forbidden}`).not.toContain(forbidden);
+    }
+  });
+
+  it("apps/web does not directly depend on DB/secret-adjacent @zenno packages", () => {
+    const webManifest = manifest(resolve(root, "apps/web/package.json"));
+    const deps = depsOf(webManifest);
+    for (const forbidden of ["@zenno/database", "@zenno/security", "@zenno/providers"]) {
+      expect(deps, `apps/web must not directly depend on ${forbidden}`).not.toContain(forbidden);
+    }
+  });
+
+  it("has no forbidden secret identifiers in apps/web source", () => {
+    for (const file of webSources) {
+      const content = readFileSync(file, "utf8");
+      for (const identifier of FORBIDDEN_SECRET_IDENTIFIERS) {
+        expect(content.includes(identifier), `${file} must not reference ${identifier}`).toBe(
+          false,
+        );
+      }
+    }
+  });
+
+  it("apps/web is free of app-to-app imports (mirrors rule 7 for app/ + components/)", () => {
+    for (const file of webSources) {
+      const content = readFileSync(file, "utf8");
+      for (const app of APP_PACKAGES.filter((a) => a !== "@zenno/web")) {
+        expect(content.includes(`"${app}"`), `${file} must not import app ${app}`).toBe(false);
+      }
     }
   });
 });
